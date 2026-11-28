@@ -254,6 +254,48 @@ export async function uploadCustomerPhotoToDrive(params: UploadPhotoParams): Pro
 }
 
 /**
+ * Downloads a photo file from Google Drive directly into a binary Buffer.
+ * Highly reliable for HTTP responses, eliminating streaming chunk truncation and premature socket closure.
+ */
+export async function getDriveFileBuffer(driveFileId: string): Promise<{
+  buffer: Buffer;
+  name: string;
+  mimeType: string;
+  size: number;
+  thumbnailLink?: string;
+  webViewLink?: string;
+}> {
+  const drive = getGoogleDriveClient();
+
+  // Get file metadata first
+  const meta = await drive.files.get({
+    fileId: driveFileId,
+    fields: 'id, name, mimeType, size, trashed, thumbnailLink, webViewLink',
+  });
+
+  if (!meta.data || meta.data.trashed) {
+    throw new Error('Google Drive file not found or is trashed.');
+  }
+
+  // Fetch binary media directly as arraybuffer
+  const response = await drive.files.get(
+    { fileId: driveFileId, alt: 'media' },
+    { responseType: 'arraybuffer' }
+  );
+
+  const buffer = Buffer.from(response.data as ArrayBuffer);
+
+  return {
+    buffer,
+    name: meta.data.name || 'customer-photo.jpg',
+    mimeType: meta.data.mimeType || 'image/jpeg',
+    size: meta.data.size ? Number(meta.data.size) : buffer.length,
+    thumbnailLink: meta.data.thumbnailLink || undefined,
+    webViewLink: meta.data.webViewLink || undefined,
+  };
+}
+
+/**
  * Downloads a photo file from Google Drive as a readable binary stream.
  * Used by authorized admin photo endpoints.
  */

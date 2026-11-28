@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { Readable } from 'stream';
 import connectToDatabase from '@/lib/db';
 import Order from '@/models/Order';
-import { getDriveFileStream, deleteDriveFile } from '@/lib/google-drive';
+import { getDriveFileBuffer, deleteDriveFile } from '@/lib/google-drive';
 import { getSafeErrorMessage } from '@/lib/api-error';
 import {
   isValidObjectId,
@@ -112,8 +111,8 @@ export async function GET(
       order.customPhotos?.find((p) => p.driveFileId === targetDriveFileId) ||
       (order.customPhoto?.driveFileId === targetDriveFileId ? order.customPhoto : undefined);
 
-    const { stream, name: driveFileName, mimeType: driveMimeType } =
-      await getDriveFileStream(targetDriveFileId);
+    const { buffer, name: driveFileName, mimeType: driveMimeType } =
+      await getDriveFileBuffer(targetDriveFileId);
 
     const isDownload = req.nextUrl.searchParams.get('download') === 'true';
     const rawFilename =
@@ -126,16 +125,19 @@ export async function GET(
       ? matchedPhoto?.mimeType || driveMimeType
       : 'application/octet-stream';
 
-    const webStream = Readable.toWeb(stream) as unknown as ReadableStream;
+    const headers = new Headers();
+    headers.set('Content-Type', safeMimeType);
+    headers.set('Content-Length', String(buffer.length));
+    headers.set(
+      'Content-Disposition',
+      `${isDownload ? 'attachment' : 'inline'}; filename="${safeFilename}"`
+    );
+    headers.set('X-Content-Type-Options', 'nosniff');
+    headers.set('Cache-Control', 'private, max-age=86400');
 
-    return new NextResponse(webStream, {
+    return new NextResponse(new Uint8Array(buffer), {
       status: 200,
-      headers: {
-        'Content-Type': safeMimeType,
-        'Content-Disposition': `${isDownload ? 'attachment' : 'inline'}; filename="${safeFilename}"`,
-        'X-Content-Type-Options': 'nosniff',
-        'Cache-Control': 'private, no-store, max-age=0',
-      },
+      headers,
     });
   } catch (error: unknown) {
     console.error('[Admin Photo GET] Error streaming file:', getSafeErrorMessage(error));

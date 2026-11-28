@@ -15,6 +15,7 @@ export default function AdminOrderDetailsPage() {
   const [regenerating, setRegenerating] = useState(false)
   const [uploadingPhoto, setUploadingPhoto] = useState(false)
   const [deletingPhoto, setDeletingPhoto] = useState(false)
+  const [photoLoadErrors, setPhotoLoadErrors] = useState<Record<string, boolean>>({})
 
   // Courier assignment state
   const [configuredCouriers, setConfiguredCouriers] = useState<{name:string;code:string}[]>([])
@@ -395,21 +396,48 @@ export default function AdminOrderDetailsPage() {
                             key={photo.driveFileId || idx}
                             className="rounded-xl border border-gray-200 overflow-hidden bg-gray-50 flex flex-col shadow-xs"
                           >
-                            <div className="relative aspect-[4/3] bg-white flex items-center justify-center overflow-hidden border-b border-gray-100">
+                            <div className="relative aspect-[4/3] bg-white flex items-center justify-center overflow-hidden border-b border-gray-100 group">
                               {isUploaded ? (
-                                /* eslint-disable-next-line @next/next/no-img-element */
-                                <img
-                                  src={`/api/admin/orders/${order._id}/photo?fileId=${photo.driveFileId}`}
-                                  alt={photo.fileName || `Customer Photo ${idx + 1}`}
-                                  className="w-full h-full object-cover"
-                                />
+                                photoLoadErrors[photo.driveFileId] ? (
+                                  <div className="p-3 text-center text-xs text-gray-400 flex flex-col items-center justify-center gap-1.5 h-full">
+                                    <ImageIcon size={24} className="text-gray-300" />
+                                    <span>Failed to load preview</span>
+                                    <a
+                                      href={`https://drive.google.com/file/d/${photo.driveFileId}/view`}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="text-blue-600 hover:underline inline-flex items-center gap-1 text-[11px] font-medium mt-1"
+                                    >
+                                      <ExternalLink size={12} /> View on Drive
+                                    </a>
+                                  </div>
+                                ) : (
+                                  <a
+                                    href={`/api/admin/orders/${order._id}/photo?fileId=${photo.driveFileId}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="w-full h-full block cursor-zoom-in"
+                                    title="Click to view full photo"
+                                  >
+                                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                                    <img
+                                      src={`/api/admin/orders/${order._id}/photo?fileId=${photo.driveFileId}`}
+                                      alt={photo.fileName || `Customer Photo ${idx + 1}`}
+                                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                                      loading="lazy"
+                                      onError={() => {
+                                        setPhotoLoadErrors(prev => ({ ...prev, [photo.driveFileId]: true }));
+                                      }}
+                                    />
+                                  </a>
+                                )
                               ) : (
                                 <div className="p-3 text-center text-xs text-gray-400">
                                   <ImageIcon size={24} className="mx-auto mb-1 text-gray-300" />
                                   <span>{photo.uploadStatus || "Pending"}</span>
                                 </div>
                               )}
-                              <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/60 text-white text-[10px] font-mono">
+                              <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/60 text-white text-[10px] font-mono pointer-events-none">
                                 #{idx + 1}
                               </span>
                             </div>
@@ -434,14 +462,23 @@ export default function AdminOrderDetailsPage() {
                                       target="_blank"
                                       rel="noopener noreferrer"
                                       className="p-1 hover:bg-gray-100 text-gray-700 rounded transition-colors"
-                                      title="View photo"
+                                      title="View photo in new tab"
                                     >
                                       <Eye size={14} />
                                     </a>
                                     <a
+                                      href={`https://drive.google.com/file/d/${photo.driveFileId}/view`}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="p-1 hover:bg-blue-50 text-blue-600 rounded transition-colors"
+                                      title="Open in Google Drive"
+                                    >
+                                      <ExternalLink size={14} />
+                                    </a>
+                                    <a
                                       href={`/api/admin/orders/${order._id}/photo?fileId=${photo.driveFileId}&download=true`}
                                       download
-                                      className="p-1 hover:bg-blue-50 text-blue-600 rounded transition-colors"
+                                      className="p-1 hover:bg-green-50 text-green-600 rounded transition-colors"
                                       title="Download photo"
                                     >
                                       <Download size={14} />
