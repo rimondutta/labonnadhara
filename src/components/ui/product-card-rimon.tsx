@@ -45,6 +45,7 @@ export default function ProductCardModern({ product, priority = false, index = 1
   const { addItem, openCart } = useCart();
   const { toggleItem, isWishlisted } = useWishlist();
   const [isAdding, setIsAdding] = useState(false);
+  const [isHovered, setIsHovered] = useState(false);
 
   const wishlisted = isWishlisted(product._id);
   const isOutOfStock = product.hasVariations && product.variants && product.variants.length > 0
@@ -98,7 +99,8 @@ export default function ProductCardModern({ product, priority = false, index = 1
 
   return (
     <div
-      className="relative group flex flex-col w-full cursor-pointer bg-white border border-[#F3D6E2] rounded-[20px] overflow-hidden transition-transform duration-300 ease-[cubic-bezier(0.25,1,0.5,1)] hover:-translate-y-1.5 will-change-transform"
+      onMouseEnter={() => setIsHovered(true)}
+      className="relative group flex flex-col w-full cursor-pointer bg-white border border-[#F3D6E2] rounded-[20px] overflow-hidden transition-transform duration-300 ease-[cubic-bezier(0.25,1,0.5,1)] hover:-translate-y-1.5 hover:will-change-transform"
       suppressHydrationWarning
     >
       {/* Image Container */}
@@ -157,12 +159,12 @@ export default function ProductCardModern({ product, priority = false, index = 1
             </div>
           )}
 
-          {backImg && (
+          {backImg && isHovered && (
             <Image
               src={backImg.url}
               alt={backImg.alt || product.title}
               fill
-              className="object-cover transition-opacity duration-500 opacity-0 group-hover:opacity-100"
+              className="object-cover transition-opacity duration-300 opacity-0 group-hover:opacity-100"
               sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
             />
           )}

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useEffect } from "react";
+import React, { useRef, useState, useEffect } from "react";
 import { cn } from "@/lib/utils";
 
 interface AnimatedRevealProps {
@@ -11,12 +11,9 @@ interface AnimatedRevealProps {
 }
 
 /**
- * GSAP ScrollTrigger reveal wrapper — GPU-composited, zero Framer Motion overhead.
- * Respects prefers-reduced-motion: falls back to an instant opacity reveal.
- *
- * Performance note: Elements start VISIBLE (no opacity:0 on mount).
- * GSAP immediately re-hides them synchronously once it loads, preventing
- * flash of invisible content (FOIC) during the async import.
+ * Ultra-fast GPU-composited reveal wrapper using native IntersectionObserver.
+ * Replaces heavy GSAP ScrollTrigger to eliminate synchronous layout reflows,
+ * scroll listeners, and flash of hidden content during scrolling.
  */
 export default function AnimatedReveal({
   children,
@@ -25,70 +22,59 @@ export default function AnimatedReveal({
   direction = "up",
 }: AnimatedRevealProps) {
   const ref = useRef<HTMLDivElement>(null);
-  // Track whether GSAP has taken control — prevents double-animation on StrictMode
-  const animated = useRef(false);
+  const [isVisible, setIsVisible] = useState(false);
 
   useEffect(() => {
     const el = ref.current;
-    if (!el || animated.current) return;
-    animated.current = true;
+    if (!el) return;
 
-    // Respect user motion preference
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduced) return; // Leave visible — no animation for reduced-motion users
+    // Accessibility check: immediately show if user prefers reduced motion
+    if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setIsVisible(true);
+      return;
+    }
 
-    let cleanup: (() => void) | undefined;
+    // If already in or near viewport on mount, reveal instantly without layout thrashing
+    const rect = el.getBoundingClientRect();
+    if (rect.top < window.innerHeight * 0.95) {
+      setIsVisible(true);
+      return;
+    }
 
-    (async () => {
-      const { gsap, ScrollTrigger } = await import("@/lib/gsap");
-
-      // Check if element is already in view — if so, animate immediately
-      const rect = el.getBoundingClientRect();
-      const alreadyVisible = rect.top < window.innerHeight * 0.9;
-
-      // Initial hidden state — use transform3d to hit the GPU compositor
-      const fromVars: gsap.TweenVars = {
-        opacity: 0,
-        force3D: true,
-        ...(direction === "up" ? { y: 24 } : direction === "left" ? { x: 24 } : {}),
-      };
-      gsap.set(el, fromVars);
-
-      const tween = gsap.to(el, {
-        opacity: 1,
-        y: 0,
-        x: 0,
-        duration: 0.6,
-        delay: alreadyVisible ? 0 : delay,
-        ease: "power2.out",
-        // willChange is applied automatically by GSAP during the tween and
-        // cleared afterwards via clearProps — no need to set it on init
-        // (pre-promoting many off-screen elements wastes GPU VRAM)
-        clearProps: "willChange,transform",
-        ...(alreadyVisible ? {} : {
-          scrollTrigger: {
-            trigger: el,
-            start: "top 92%",
-            once: true,
-          },
-        }),
-      });
-
-      cleanup = () => {
-        tween.kill();
-        if (!alreadyVisible) {
-          ScrollTrigger.getAll()
-            .filter((st: any) => st.vars?.trigger === el)
-            .forEach((st: any) => st.kill());
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (entry && entry.isIntersecting) {
+          setIsVisible(true);
+          observer.disconnect();
         }
-      };
-    })();
+      },
+      { rootMargin: "0px 0px -40px 0px", threshold: 0.05 }
+    );
 
-    return () => cleanup?.();
-  }, [delay, direction]);
+    observer.observe(el);
+
+    return () => observer.disconnect();
+  }, []);
+
+  const getTransform = () => {
+    if (isVisible) return "translate3d(0, 0, 0)";
+    if (direction === "up") return "translate3d(0, 20px, 0)";
+    if (direction === "left") return "translate3d(20px, 0, 0)";
+    return "translate3d(0, 0, 0)";
+  };
 
   return (
-    <div ref={ref} className={cn(className)}>
+    <div
+      ref={ref}
+      className={cn(className)}
+      style={{
+        opacity: isVisible ? 1 : 0,
+        transform: getTransform(),
+        transition: `opacity 0.45s cubic-bezier(0.16, 1, 0.3, 1) ${delay}s, transform 0.45s cubic-bezier(0.16, 1, 0.3, 1) ${delay}s`,
+        willChange: isVisible ? "auto" : "opacity, transform",
+      }}
+    >
       {children}
     </div>
   );

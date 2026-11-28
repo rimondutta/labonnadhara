@@ -8,7 +8,6 @@ import HeroAnimationWrapper from "@/components/ui/HeroAnimationWrapper";
 const DynamicProductGridRimon = dynamic(() => import("@/components/ui/product-grid-rimon"));
 import AnimatedReveal from "@/components/ui/AnimatedReveal";
 
-const DynamicInstagramSection = dynamic(() => import("./InstagramSection"));
 
 interface Product {
   _id: string; title: string; slug: string; price: number;
@@ -421,9 +420,6 @@ export default function Homepage({
       )}
 
 
-
-      {/* Instagram — lazy loaded */}
-      <DynamicInstagramSection />
 
     </div>
   );

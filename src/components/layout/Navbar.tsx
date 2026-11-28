@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { FloatingDock } from "@/components/ui/floating-dock";
+import { FloatingDockMobile } from "@/components/ui/floating-dock";
 import { useCart } from "@/components/providers/CartProvider";
 import { useSearch } from "@/components/providers/SearchProvider";
 import {
@@ -70,7 +70,7 @@ export default function Navbar() {
       {/* ═══ Floating Bottom Dock — Mobile Only ═══ */}
       <div className="md:hidden fixed bottom-5 left-0 right-0 flex justify-center z-[999] pointer-events-none px-4">
         <div className="pointer-events-auto w-full flex justify-center">
-          <FloatingDock items={links} />
+          <FloatingDockMobile items={links} />
         </div>
       </div>
     </>

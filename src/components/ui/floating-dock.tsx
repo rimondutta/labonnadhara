@@ -149,7 +149,7 @@ function IconContainer({
   );
 }
 
-const FloatingDockMobile = ({
+export const FloatingDockMobile = ({
   items,
   className,
 }: {
