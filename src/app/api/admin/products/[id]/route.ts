@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import connectToDatabase from '@/lib/db';
 import Product from '@/models/Product';
-import { deleteImage } from '@/lib/cloudinary';
+import { deleteImage, isCloudinaryUrl } from '@/lib/cloudinary';
 import { touchProductsTimestamp } from '@/lib/lastUpdated';
 import { invalidateProduct } from '@/lib/cache/invalidation';
 import { getSafeErrorMessage } from '@/lib/api-error';
@@ -99,7 +99,7 @@ export async function PUT(
         .map((img) => img.url || '')
         .filter(Boolean);
       const urlsToDelete = existingUrls.filter(
-        (url) => !newUrls.includes(url) && url.includes('cloudinary.com')
+        (url) => !newUrls.includes(url) && isCloudinaryUrl(url)
       );
 
       for (const url of urlsToDelete) {
@@ -163,7 +163,7 @@ export async function DELETE(
 
     if (product.images && Array.isArray(product.images)) {
       for (const img of product.images) {
-        if (img.url && img.url.includes('cloudinary.com')) {
+        if (img.url && isCloudinaryUrl(img.url)) {
           try {
             await deleteImage(img.url);
           } catch (cloudinaryError) {

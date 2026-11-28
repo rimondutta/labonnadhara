@@ -57,7 +57,7 @@ export async function withCache<T>(
   } catch (err: any) {
     if (err?.digest === 'DYNAMIC_SERVER_USAGE') throw err;
     // Redis read failure — fall through to live data
-    console.error(`[cache] GET ${cacheKey} failed:`, err);
+    console.error('[cache] GET failed for key:', cacheKey, err);
   }
 
   // Cache miss — compute the real value
@@ -68,7 +68,7 @@ export async function withCache<T>(
   } catch (err: any) {
     if (err?.digest === 'DYNAMIC_SERVER_USAGE') throw err;
     // Redis write failure — value is still returned, just not cached
-    console.error(`[cache] SETEX ${cacheKey} failed:`, err);
+    console.error('[cache] SETEX failed for key:', cacheKey, err);
   }
 
   return value;

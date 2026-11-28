@@ -54,11 +54,28 @@ export default cloudinary;
  * @param url    - Raw Cloudinary secure_url (or any URL)
  * @param opts   - { width?: number }  — optional pixel width to resize to
  */
+/**
+ * Safely validates whether a URL belongs to Cloudinary's official CDN.
+ * Uses WHATWG URL parsing to prevent incomplete URL substring sanitization vulnerabilities.
+ */
+export function isCloudinaryUrl(urlStr: string | null | undefined): boolean {
+  if (!urlStr || typeof urlStr !== 'string') return false;
+  try {
+    const parsed = new URL(urlStr);
+    return (
+      parsed.protocol === 'https:' &&
+      (parsed.hostname === 'res.cloudinary.com' || parsed.hostname.endsWith('.cloudinary.com'))
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function getOptimizedCloudinaryUrl(
   url: string | null | undefined,
   opts: { width?: number } = {}
 ): string {
-  if (!url || !url.includes('res.cloudinary.com')) return url || '';
+  if (!url || !isCloudinaryUrl(url)) return url || '';
 
   // Build the transformation string
   const transforms = ['f_auto', 'q_auto'];

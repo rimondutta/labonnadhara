@@ -152,7 +152,12 @@ function generateSecurePassword(length = 16) {
   }
 
   for (let i = chars.length - 1; i > 0; i--) {
-    const j = randomBytes(1)[0] % (i + 1);
+    // Use rejection sampling to avoid modulo bias with crypto random bytes
+    const rangeSize = i + 1;
+    const limit = Math.floor(256 / rangeSize) * rangeSize;
+    let rb;
+    do { rb = randomBytes(1)[0]; } while (rb >= limit);
+    const j = rb % rangeSize;
     [chars[i], chars[j]] = [chars[j], chars[i]];
   }
 

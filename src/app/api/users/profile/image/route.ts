@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import connectToDatabase from '@/lib/db';
 import User from '@/models/User';
-import { uploadImage, deleteImage } from '@/lib/cloudinary';
+import { uploadImage, deleteImage, isCloudinaryUrl } from '@/lib/cloudinary';
 import { mobileCorsHeaders } from '@/lib/cors';
 import { requireAuthenticatedUser, PRIVATE_NO_STORE_HEADERS } from '@/lib/auth-guards';
 import {
@@ -66,7 +66,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (user.image && typeof user.image === 'string' && user.image.includes('cloudinary.com')) {
+    if (user.image && typeof user.image === 'string' && isCloudinaryUrl(user.image)) {
       try {
         await deleteImage(user.image);
       } catch (err) {

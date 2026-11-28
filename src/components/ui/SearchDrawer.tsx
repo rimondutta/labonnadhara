@@ -213,7 +213,7 @@ export default function SearchDrawer({ isOpen, onClose }: SearchDrawerProps) {
                       </Link>
                     ))}
                   </div>
-                  <Link href={`/products?search=${query}`} onClick={onClose} className="block w-full pt-4">
+                  <Link href={`/products?search=${encodeURIComponent(query)}`} onClick={onClose} className="block w-full pt-4">
                     <Button variant="outline" className="w-full rounded-xl py-6 font-medium text-sm">
                       View All Results
                     </Button>
