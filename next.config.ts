@@ -126,7 +126,7 @@ const nextConfig: NextConfig = {
           },
           {
             key: "Permissions-Policy",
-            value: "camera=(), microphone=(), geolocation=()",
+            value: "camera=(), microphone=(), geolocation=(), unload=*",
           },
           {
             key: "Content-Security-Policy",
@@ -138,18 +138,18 @@ const nextConfig: NextConfig = {
             //   • report-uri sends violations to our own logging endpoint.
             value: [
               "default-src 'self'",
-              `script-src 'self'${scriptSrcDevExtra} 'unsafe-inline' https://connect.facebook.net https://www.googletagmanager.com https://www.google-analytics.com https://static.cloudflareinsights.com`,
+              `script-src 'self'${scriptSrcDevExtra} 'unsafe-inline' https://connect.facebook.net https://*.facebook.net https://*.facebook.com https://www.googletagmanager.com https://www.google-analytics.com https://static.cloudflareinsights.com`,
               "worker-src 'self' blob:",
-              "child-src 'self' blob: https://www.facebook.com",
-              "frame-src 'self' https://www.facebook.com",
+              "child-src 'self' blob: https://www.facebook.com https://*.facebook.com https://*.facebook.net",
+              "frame-src 'self' https://www.facebook.com https://*.facebook.com https://*.facebook.net",
               "object-src 'none'",
               "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
               "font-src 'self' https://fonts.gstatic.com",
               "img-src 'self' data: blob: https://res.cloudinary.com https://images.unsplash.com https://picsum.photos https://fastly.picsum.photos https://www.facebook.com https://lh3.googleusercontent.com https://*.fbcdn.net https://*.facebook.com https://www.google-analytics.com https://www.googletagmanager.com",
-              "connect-src 'self' https://www.facebook.com https://res.cloudinary.com https://api.cloudinary.com https://www.google-analytics.com https://region1.google-analytics.com https://analytics.google.com https://cloudflareinsights.com",
+              "connect-src 'self' https://www.facebook.com https://*.facebook.com https://*.facebook.net https://*.on.aws https://*.cloud.run https://*.run.app https://res.cloudinary.com https://api.cloudinary.com https://www.google-analytics.com https://region1.google-analytics.com https://analytics.google.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://cloudflareinsights.com https://*.cloudflareinsights.com",
               "frame-ancestors 'none'",
               "base-uri 'self'",
-              "form-action 'self' https://www.facebook.com",
+              "form-action 'self' https://www.facebook.com https://*.facebook.com",
               "report-uri /api/csp-report",
             ].join("; "),
           },
