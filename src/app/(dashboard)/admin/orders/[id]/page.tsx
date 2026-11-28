@@ -421,7 +421,7 @@ export default function AdminOrderDetailsPage() {
                                   >
                                     {/* eslint-disable-next-line @next/next/no-img-element */}
                                     <img
-                                      src={`/api/admin/orders/${order._id}/photo?fileId=${photo.driveFileId}`}
+                                      src={`/api/admin/orders/${order._id}/photo?fileId=${photo.driveFileId}&thumbnail=true`}
                                       alt={photo.fileName || `Customer Photo ${idx + 1}`}
                                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                                       loading="lazy"

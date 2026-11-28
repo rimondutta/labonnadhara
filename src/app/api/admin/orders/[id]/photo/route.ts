@@ -10,6 +10,9 @@ import {
   PRIVATE_NO_STORE_HEADERS,
 } from '@/lib/auth-guards';
 
+export const dynamic = 'force-dynamic';
+export const maxDuration = 60; // 60s max execution time on Vercel for media download
+
 const DRIVE_FILE_ID_REGEX = /^[a-zA-Z0-9_-]{10,128}$/;
 
 interface OrderPhotoEntry {
@@ -111,10 +114,12 @@ export async function GET(
       order.customPhotos?.find((p) => p.driveFileId === targetDriveFileId) ||
       (order.customPhoto?.driveFileId === targetDriveFileId ? order.customPhoto : undefined);
 
-    const { buffer, name: driveFileName, mimeType: driveMimeType } =
-      await getDriveFileBuffer(targetDriveFileId);
-
+    const isThumbnail = req.nextUrl.searchParams.get('thumbnail') === 'true';
     const isDownload = req.nextUrl.searchParams.get('download') === 'true';
+
+    const { buffer, name: driveFileName, mimeType: driveMimeType } =
+      await getDriveFileBuffer(targetDriveFileId, { thumbnailOnly: isThumbnail });
+
     const rawFilename =
       matchedPhoto?.fileName || driveFileName || `order-${order.invoiceNumber || id}-photo.jpg`;
     const safeFilename = rawFilename.replace(/[\r\n"\\\/]/g, '_');
@@ -140,9 +145,11 @@ export async function GET(
       headers,
     });
   } catch (error: unknown) {
-    console.error('[Admin Photo GET] Error streaming file:', getSafeErrorMessage(error));
+    const msg = getSafeErrorMessage(error);
+    // Log full error object so Vercel function logs capture the real cause
+    console.error('[Admin Photo GET] Error retrieving file:', msg, error instanceof Error ? error.stack : '');
     return NextResponse.json(
-      { error: 'Failed to retrieve customer photo' },
+      { error: 'Failed to retrieve customer photo', detail: msg },
       { status: 500, headers: PRIVATE_NO_STORE_HEADERS }
     );
   }

@@ -255,9 +255,16 @@ export async function uploadCustomerPhotoToDrive(params: UploadPhotoParams): Pro
 
 /**
  * Downloads a photo file from Google Drive directly into a binary Buffer.
- * Highly reliable for HTTP responses, eliminating streaming chunk truncation and premature socket closure.
+ * Uses the stream response type and collects chunks — compatible with both
+ * local Node.js and Vercel serverless environments.
+ * If thumbnailOnly is requested and Google Drive provides a thumbnailLink,
+ * it fetches the lightweight thumbnail directly (~20KB instead of 2-5MB).
+ * If media streaming fails, it gracefully falls back to the thumbnail image if available.
  */
-export async function getDriveFileBuffer(driveFileId: string): Promise<{
+export async function getDriveFileBuffer(
+  driveFileId: string,
+  options?: { thumbnailOnly?: boolean }
+): Promise<{
   buffer: Buffer;
   name: string;
   mimeType: string;
@@ -277,22 +284,81 @@ export async function getDriveFileBuffer(driveFileId: string): Promise<{
     throw new Error('Google Drive file not found or is trashed.');
   }
 
-  // Fetch binary media directly as arraybuffer
-  const response = await drive.files.get(
-    { fileId: driveFileId, alt: 'media' },
-    { responseType: 'arraybuffer' }
-  );
+  // If thumbnail is requested and available, fetch it directly for lightning-fast preview
+  if (options?.thumbnailOnly && meta.data.thumbnailLink) {
+    try {
+      const thumbRes = await fetch(meta.data.thumbnailLink);
+      if (thumbRes.ok) {
+        const arrayBuf = await thumbRes.arrayBuffer();
+        const thumbBuf = Buffer.from(arrayBuf);
+        if (thumbBuf.length > 0) {
+          return {
+            buffer: thumbBuf,
+            name: meta.data.name || 'customer-photo.jpg',
+            mimeType: 'image/jpeg',
+            size: thumbBuf.length,
+            thumbnailLink: meta.data.thumbnailLink,
+            webViewLink: meta.data.webViewLink || undefined,
+          };
+        }
+      }
+    } catch (thumbErr) {
+      console.warn('[google-drive] Thumbnail fetch failed, falling back to full media:', thumbErr);
+    }
+  }
 
-  const buffer = Buffer.from(response.data as ArrayBuffer);
+  // Fetch full binary media as a Node.js Readable stream and collect all chunks
+  try {
+    const response = await drive.files.get(
+      { fileId: driveFileId, alt: 'media' },
+      { responseType: 'stream' }
+    );
 
-  return {
-    buffer,
-    name: meta.data.name || 'customer-photo.jpg',
-    mimeType: meta.data.mimeType || 'image/jpeg',
-    size: meta.data.size ? Number(meta.data.size) : buffer.length,
-    thumbnailLink: meta.data.thumbnailLink || undefined,
-    webViewLink: meta.data.webViewLink || undefined,
-  };
+    const readable = response.data as unknown as NodeJS.ReadableStream;
+    const chunks: Buffer[] = [];
+    for await (const chunk of readable) {
+      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as any));
+    }
+    const buffer = Buffer.concat(chunks);
+
+    if (buffer.length === 0) {
+      throw new Error('Google Drive returned an empty file body.');
+    }
+
+    return {
+      buffer,
+      name: meta.data.name || 'customer-photo.jpg',
+      mimeType: meta.data.mimeType || 'image/jpeg',
+      size: meta.data.size ? Number(meta.data.size) : buffer.length,
+      thumbnailLink: meta.data.thumbnailLink || undefined,
+      webViewLink: meta.data.webViewLink || undefined,
+    };
+  } catch (mediaErr) {
+    // If full media download fails (e.g. serverless timeout) but thumbnail is available,
+    // gracefully fall back to the thumbnail so the user still sees the photo!
+    if (meta.data.thumbnailLink) {
+      try {
+        const thumbRes = await fetch(meta.data.thumbnailLink);
+        if (thumbRes.ok) {
+          const arrayBuf = await thumbRes.arrayBuffer();
+          const thumbBuf = Buffer.from(arrayBuf);
+          if (thumbBuf.length > 0) {
+            return {
+              buffer: thumbBuf,
+              name: meta.data.name || 'customer-photo.jpg',
+              mimeType: 'image/jpeg',
+              size: thumbBuf.length,
+              thumbnailLink: meta.data.thumbnailLink,
+              webViewLink: meta.data.webViewLink || undefined,
+            };
+          }
+        }
+      } catch {
+        // Fall through to throw original media error
+      }
+    }
+    throw mediaErr;
+  }
 }
 
 /**
