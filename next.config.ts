@@ -1,6 +1,30 @@
 import type { NextConfig } from "next";
 import path from "path";
 
+// Suppress Node.js runtime deprecation warnings (e.g. DEP0205 module.register) during build
+if (process.env.NODE_OPTIONS) {
+  if (!process.env.NODE_OPTIONS.includes("--no-deprecation")) {
+    process.env.NODE_OPTIONS += " --no-deprecation";
+  }
+} else {
+  process.env.NODE_OPTIONS = "--no-deprecation";
+}
+
+// Filter out warning events for DEP0205 specifically
+const origEmitWarning = process.emitWarning;
+if (typeof origEmitWarning === "function") {
+  process.emitWarning = function (warning: any, ...args: any[]) {
+    if (
+      (typeof warning === "string" && (warning.includes("DEP0205") || warning.includes("module.register"))) ||
+      args[0] === "DEP0205" ||
+      args[1] === "DEP0205"
+    ) {
+      return;
+    }
+    return (origEmitWarning as any).apply(process, [warning, ...args]);
+  };
+}
+
 const isDev = process.env.NODE_ENV === "development";
 
 // unsafe-eval is required by Next.js dev server (Turbopack/HMR) but must
