@@ -29,7 +29,7 @@ async function fetchHomepageData() {
       // Execute all 3 queries in parallel with lean() and targeted select()
       const [dbProducts, dbCategories, dbBlogs] = await Promise.all([
         Product.find({ isPublished: true })
-          .select('title price compareAtPrice slug images badge inventory rating reviewCount')
+          .select('title price compareAtPrice slug images badge inventory rating reviewCount tags requiresCustomPhoto')
           .sort({ createdAt: -1 })
           .limit(4)
           .lean(),

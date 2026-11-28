@@ -12,6 +12,7 @@ export interface CartItem {
   variantOptions?: Record<string, string>; // e.g. { Color: "Red", Size: "M", Pieces: "10" }
   image: string;
   requiresCustomPhoto?: boolean;
+  tags?: string[];
 }
 
 interface CartState {

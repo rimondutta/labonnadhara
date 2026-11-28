@@ -42,7 +42,7 @@ export async function GET(req: Request) {
         if (idList.length > 0) {
           return await Product.find({ _id: { $in: idList }, isPublished: true })
             .populate('category')
-            .select('title price compareAtPrice slug images category badge colors sizes inventory rating reviewCount')
+            .select('title price compareAtPrice slug images category badge colors sizes inventory rating reviewCount tags requiresCustomPhoto')
             .limit(requestedLimit)
             .lean();
         }
@@ -84,6 +84,8 @@ export async function GET(req: Request) {
               reviewCount: 1,
               ageRange: 1,
               createdAt: 1,
+              tags: 1,
+              requiresCustomPhoto: 1,
             },
           },
         ];
@@ -101,7 +103,7 @@ export async function GET(req: Request) {
 
       return await Product.find(query)
         .populate('category')
-        .select('title price compareAtPrice slug images category badge colors sizes inventory rating reviewCount ageRange createdAt')
+        .select('title price compareAtPrice slug images category badge colors sizes inventory rating reviewCount ageRange createdAt tags requiresCustomPhoto')
         .sort({ createdAt: -1 })
         .limit(requestedLimit)
         .lean();

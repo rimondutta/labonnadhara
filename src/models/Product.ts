@@ -74,6 +74,8 @@ const ProductSchema = new mongoose.Schema(
 
 // High Performance: Indexes for fast filtering during high traffic
 ProductSchema.index({ isPublished: 1, category: 1 });
+ProductSchema.index({ isPublished: 1, category: 1, createdAt: -1 });
+ProductSchema.index({ isPublished: 1, tags: 1 });
 ProductSchema.index({ isPublished: 1, createdAt: -1 });
 ProductSchema.index({ isPublished: 1, ageRange: 1 });
 ProductSchema.index({ isPublished: 1, price: 1 }); // For price-asc sorting

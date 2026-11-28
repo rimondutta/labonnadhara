@@ -57,6 +57,7 @@ export default function QuickLookDrawer() {
       },
       image: images[0],
       requiresCustomPhoto: Boolean(product.requiresCustomPhoto),
+      tags: product.tags || [],
     });
     closeQuickLook();
     openCart();

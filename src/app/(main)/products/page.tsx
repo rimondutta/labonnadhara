@@ -4,19 +4,19 @@ import Product from "@/models/Product";
 import Category from "@/models/Category"; // Ensure Category schema is registered
 import ShopClient from "@/components/product/ShopClient";
 
-// Set ISR Revalidation window to 60 seconds
-export const revalidate = 60;
+// Set ISR Revalidation window to 300 seconds (5 min edge cache; invalidated on product changes)
+export const revalidate = 300;
 
 export default async function ShopPage() {
   const { getOrSetCached } = await import('@/lib/cache/redis-cache');
 
-  // Cache-first: only connect to MongoDB on a cache miss.
-  const products = await getOrSetCached('products:isr:list:48', 300, async () => {
+  // Cache-first: only connect to MongoDB on a cache miss (15 min Redis TTL)
+  const products = await getOrSetCached('products:isr:list:48', 900, async () => {
     if (!process.env.MONGODB_URI) return [];
     await connectToDatabase();
     return await Product.find({ isPublished: true })
       .populate('category', 'name slug')
-      .select('title price compareAtPrice slug images category badge ageRange createdAt rating reviewCount inventory hasVariations variants')
+      .select('title price compareAtPrice slug images category badge ageRange createdAt rating reviewCount inventory hasVariations variants tags requiresCustomPhoto')
       .sort({ createdAt: -1 })
       .limit(48)
       .lean();

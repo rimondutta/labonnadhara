@@ -28,26 +28,45 @@ const getProductData = cache(async (slug: string) => {
 
   return getOrSetCached<[Record<string, unknown> | null, Array<Record<string, unknown>>]>(
     KEYS.productIsrSlug(sanitizedSlug),
-    60,
+    1800, // 30 min in Redis (invalidated on product update)
     async () => {
       if (!process.env.MONGODB_URI) return [null, []];
       await connectToDatabase();
-      const [rawProduct, relatedProducts] = await Promise.all([
-        Product.findOne({ slug: sanitizedSlug, isPublished: true })
-          .populate(populateConfig)
-          .select('-__v')
-          .lean(),
-        Product.find({ isPublished: true })
-          .select('title price compareAtPrice slug images category inventory rating reviewCount')
-          .limit(8)
-          .lean(),
-      ]);
-
-      const relatedList = (relatedProducts || []) as unknown as Array<Record<string, unknown>>;
+      const rawProduct = await Product.findOne({ slug: sanitizedSlug, isPublished: true })
+        .populate(populateConfig)
+        .select('-__v')
+        .lean();
 
       if (!rawProduct) {
-        return [null, relatedList];
+        return [null, []];
       }
+
+      // Fetch related products from same category, excluding current product
+      const categoryId = (rawProduct as any).category?._id || (rawProduct as any).category;
+      const relatedQuery: Record<string, any> = {
+        isPublished: true,
+        _id: { $ne: (rawProduct as any)._id },
+      };
+      if (categoryId) {
+        relatedQuery.category = categoryId;
+      }
+
+      let relatedProducts = await Product.find(relatedQuery)
+        .select('title price compareAtPrice slug images category inventory rating reviewCount tags requiresCustomPhoto')
+        .limit(8)
+        .lean();
+
+      if (!relatedProducts || relatedProducts.length < 4) {
+        relatedProducts = await Product.find({
+          isPublished: true,
+          _id: { $ne: (rawProduct as any)._id },
+        })
+          .select('title price compareAtPrice slug images category inventory rating reviewCount tags requiresCustomPhoto')
+          .limit(8)
+          .lean();
+      }
+
+      const relatedList = (relatedProducts || []) as unknown as Array<Record<string, unknown>>;
 
       const prod = rawProduct as Record<string, unknown> & {
         _id: unknown;
@@ -94,7 +113,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
  * revalidate: Regenerates the page every 60 seconds (High Freshness + Low Load)
  * dynamicParams: Allows non-pre-rendered products to scale on-demand
  */
-export const revalidate = 60;
+export const revalidate = 300;
 export const dynamicParams = true;
 
 export async function generateStaticParams() {

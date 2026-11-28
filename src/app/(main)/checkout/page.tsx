@@ -61,25 +61,54 @@ export default function CheckoutPage() {
   const [step, setStep] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [selectedPhotos, setSelectedPhotos] = useState<File[]>([]);
+  const [serverVerifiedFrameItem, setServerVerifiedFrameItem] = useState(false);
 
-  // Detect whether any product in cart requires a custom photo (custom photo frames)
-  const isPhotoRequired = items.some((item) => {
-    const title = (item.title || "").toLowerCase();
-    const slug = (item.slug || "").toLowerCase();
-    return (
-      (item as any).requiresCustomPhoto === true ||
-      title.includes("frame") ||
-      title.includes("photo") ||
-      title.includes("custom") ||
-      title.includes("portrait") ||
-      title.includes("print") ||
-      title.includes("ছবি") ||
-      title.includes("ফ্রেম") ||
-      slug.includes("frame") ||
-      slug.includes("photo") ||
-      slug.includes("custom")
-    );
-  });
+  // Helper: check if a cart item has the 'frameimage' tag or requires custom photo
+  const hasFrameImageTag = (item: any): boolean => {
+    if (item.requiresCustomPhoto === true) return true;
+    const tags = item.tags;
+    if (Array.isArray(tags)) {
+      return tags.some((t: unknown) => {
+        if (typeof t !== "string") return false;
+        const normalized = t.toLowerCase().trim().replace(/[-_ ]/g, "");
+        return normalized === "frameimage" || normalized === "frameimg";
+      });
+    }
+    return false;
+  };
+
+  // If cart items lack cached tags (e.g. from an older localStorage session), verify against API
+  useEffect(() => {
+    if (!items || items.length === 0) return;
+    const itemsMissingTags = items.filter((i: any) => !Array.isArray(i.tags));
+    if (itemsMissingTags.length === 0) return;
+
+    const ids = itemsMissingTags.map((i) => i.id).filter(Boolean);
+    if (ids.length === 0) return;
+
+    fetch(`/api/store/products?ids=${ids.join(",")}`)
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.products && Array.isArray(data.products)) {
+          const hasFrame = data.products.some((p: any) => {
+            if (p.requiresCustomPhoto === true) return true;
+            if (Array.isArray(p.tags)) {
+              return p.tags.some((t: string) => {
+                if (typeof t !== "string") return false;
+                const clean = t.toLowerCase().trim().replace(/[-_ ]/g, "");
+                return clean === "frameimage" || clean === "frameimg";
+              });
+            }
+            return false;
+          });
+          if (hasFrame) setServerVerifiedFrameItem(true);
+        }
+      })
+      .catch(() => {});
+  }, [items]);
+
+  // Detect whether any product in cart requires a custom photo (ONLY when product has 'frameimage' tag)
+  const isPhotoRequired = items.some(hasFrameImageTag) || serverVerifiedFrameItem;
   // A stable UUID generated once per checkout session.
   // Survives re-renders and intentional retries so the server can detect
   // duplicate submissions and return the existing orderId instead of creating
@@ -466,14 +495,16 @@ export default function CheckoutPage() {
                     </div>
                   )}
 
-                  {/* ── Custom Photo Upload (Always displayed: Required for photo frames, Optional for other items) ── */}
-                  <div className="pt-2">
-                    <CustomerPhotoUpload
-                      selectedFiles={selectedPhotos}
-                      onFilesChange={setSelectedPhotos}
-                      isRequired={isPhotoRequired}
-                    />
-                  </div>
+                  {/* ── Custom Photo Upload: ONLY displayed when a cart item has the 'frameimage' tag or requires custom photo ── */}
+                  {isPhotoRequired && (
+                    <div className="pt-2">
+                      <CustomerPhotoUpload
+                        selectedFiles={selectedPhotos}
+                        onFilesChange={setSelectedPhotos}
+                        isRequired={true}
+                      />
+                    </div>
+                  )}
                 </m.div>
               )}
 

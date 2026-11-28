@@ -139,6 +139,7 @@ export default function ProductDetailsClient({ product: initialProduct, relatedP
       image: matchingVariant?.images?.[0] || product.images?.[0]?.url || "/placeholder.jpg",
       variantId: matchingVariant?._id,
       requiresCustomPhoto: Boolean(product.requiresCustomPhoto),
+      tags: product.tags || [],
     });
     try { trackAddToCart(product, quantity); } catch { /* noop */ }
     showToast(`Added ${quantity} to your bag!`, "success");
@@ -155,6 +156,7 @@ export default function ProductDetailsClient({ product: initialProduct, relatedP
       image: matchingVariant?.images?.[0] || product.images?.[0]?.url || "/placeholder.jpg",
       variantId: matchingVariant?._id,
       requiresCustomPhoto: Boolean(product.requiresCustomPhoto),
+      tags: product.tags || [],
     });
     try { trackAddToCart(product, quantity); } catch { /* noop */ }
     router.push("/checkout");
@@ -178,9 +180,16 @@ export default function ProductDetailsClient({ product: initialProduct, relatedP
   const effectiveComparePrice = currentComparePrice;
 
   // Determine current image gallery (variant images override product images if they exist)
-  const currentGallery = matchingVariant?.images?.length > 0
+  // Optimizes images with Cloudinary f_auto, q_auto and width constraints for lightning-fast loads
+  const rawGallery: { url: string; alt?: string }[] = matchingVariant?.images?.length > 0
     ? matchingVariant.images.map((url: string) => ({ url, alt: product.title }))
     : product.images || [];
+
+  const currentGallery = rawGallery.map((img) => ({
+    ...img,
+    url: getOptimizedCloudinaryUrl(img.url, { width: 1000 }),
+    thumbnailUrl: getOptimizedCloudinaryUrl(img.url, { width: 150 }),
+  }));
 
   const totalImages = currentGallery.length || 0;
   const prevImage = () => setActiveImage(activeImage === 0 ? totalImages - 1 : activeImage - 1);
@@ -235,7 +244,7 @@ export default function ProductDetailsClient({ product: initialProduct, relatedP
                         : "opacity-60 hover:opacity-100"
                     )}
                   >
-                    <Image src={img.url} alt={img.alt || "Thumbnail"} fill className="object-cover" sizes="72px" />
+                    <Image src={img.thumbnailUrl || img.url} alt={img.alt || "Thumbnail"} fill className="object-cover" sizes="72px" />
                   </button>
                 ))}
               </div>
@@ -294,7 +303,7 @@ export default function ProductDetailsClient({ product: initialProduct, relatedP
                       activeImage === idx ? "ring-1 ring-black ring-offset-1" : "opacity-60"
                     )}
                   >
-                    <Image src={img.url} alt={img.alt || "Thumbnail"} fill className="object-cover" sizes="64px" />
+                    <Image src={img.thumbnailUrl || img.url} alt={img.alt || "Thumbnail"} fill className="object-cover" sizes="64px" />
                   </button>
                 ))}
               </div>
